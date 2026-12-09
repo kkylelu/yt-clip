@@ -7,17 +7,13 @@ import {
   useRouterState,
   retainSearchParams,
   HeadContent,
-  Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 
-import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
 import { LangContext } from "../hooks/use-lang";
 import { dictionaries, langSearch, readLang, type LangSearch } from "../lib/i18n";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-import { THEME_INIT_SCRIPT } from "../lib/theme";
 import { Button } from "../components/ui/button";
 
 function NotFoundComponent() {
@@ -47,9 +43,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const lang = useRouterState({ select: (state) => readLang(state.location.search) });
   const t = dictionaries[lang];
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -82,61 +75,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // `?lang=en` selects English on every page and is carried along by every link.
   validateSearch: (search: Record<string, unknown>): LangSearch => langSearch(search),
   search: { middlewares: [retainSearchParams(["lang"])] },
-  head: () => ({
-    // Each content route, / included, sets its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      // YouTube rejects embeds (error 153) when the page sends no Referer.
-      { name: "referrer", content: "strict-origin-when-cross-origin" },
-      { property: "og:site_name", content: "YT-clip" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    scripts: [{ children: THEME_INIT_SCRIPT }],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap",
-      },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-    ],
-  }),
-  shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
 
-function RootShell({ children }: { children: ReactNode }) {
-  const lang = useRouterState({ select: (state) => readLang(state.location.search) });
-  return (
-    <html lang={dictionaries[lang].htmlLang} suppressHydrationWarning>
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  );
-}
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const lang = readLang(Route.useSearch());
 
+  useEffect(() => {
+    document.documentElement.lang = dictionaries[lang].htmlLang;
+  }, [lang]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <LangContext.Provider value={lang}>
+        <HeadContent />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <Toaster position="top-center" offset={84} mobileOffset={84} />

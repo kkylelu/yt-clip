@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- YouTube rejects embeds (error 153) when the page sends no Referer. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>YouTube 重點片段分享｜YT-clip</title>
+    <meta
+      name="description"
+      content="免註冊、免下載，打開按播放就能看 YouTube 重點片段，接下來換你劃重點分享給好友。"
+    />
+    <meta property="og:site_name" content="YT-clip" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="YouTube 重點片段分享｜YT-clip" />
+    <meta
+      property="og:description"
+      content="免註冊、免下載，打開按播放就能看 YouTube 重點片段，接下來換你劃重點分享給好友。"
+    />
+    <meta property="og:url" content="https://yt-clip.kylelu.com/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://yt-clip.kylelu.com/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      (() => {
+        try {
+          const s = localStorage.getItem("yt-clip-theme");
+          const d =
+            s === "dark" || s === "light"
+              ? s === "dark"
+              : matchMedia("(prefers-color-scheme: dark)").matches;
+          document.documentElement.classList.toggle("dark", d);
+          document.documentElement.style.colorScheme = d ? "dark" : "light";
+        } catch {
+          const d = matchMedia("(prefers-color-scheme: dark)").matches;
+          document.documentElement.classList.toggle("dark", d);
+          document.documentElement.style.colorScheme = d ? "dark" : "light";
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

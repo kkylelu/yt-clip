@@ -74,7 +74,7 @@ If the player reports `101`/`150`, the video does not allow embedding; `153` rel
 
 ## Tech Stack and Local Development
 
-This project is built with React, TypeScript, TanStack Start / Router, Vite, and Tailwind CSS, using the official YouTube IFrame Player API for playback. The app is purely frontend and requires no backend services, login, database, paid APIs, or runtime AI.
+This project is built with React, TypeScript, TanStack Router, Vite, and Tailwind CSS, using the official YouTube IFrame Player API for playback. The app is a standalone static frontend and requires no backend services, login, database, paid APIs, or runtime AI.
 
 Install dependencies and start the development server:
 
@@ -101,15 +101,16 @@ This project's source code is released under the [MIT License](LICENSE). The lic
 - The URL field only accepts allow-listed YouTube domains and valid video IDs — no arbitrary URL redirects or embeds. There is no AI model, so input text is never executed as AI prompts.
 - There are no accounts or clip databases. Share URLs directly expose the video ID, start/end times, and playback speed — **anyone with the link can view them**, so do not treat URLs as private access control.
 - The player and thumbnails are served by YouTube, and fonts by Google Fonts. Your browser makes network requests to these services, which may involve your IP address, referrer, and their cookie policies. Being a static site does not mean zero third-party data processing.
-- This template includes Lovable preview error-reporting hooks, which are only invoked when the host provides them. Production analytics and logs also depend on your hosting setup.
-- Public contact emails, domains, and Git commit author metadata can be read by anyone. If you prefer not to expose earlier history, create a clean publishing repository rather than rewriting history connected to Lovable.
-- Before publishing, exclude `.git/`, `node_modules/`, `.env*` (secret-free examples are fine), `.dev.vars`, keys, build outputs, and local caches; the platform-managed `.gitignore` is not a complete safeguard against leaking secrets.
+- Public contact emails, domains, and Git commit author metadata can be read by anyone; production access logs also depend on your hosting provider.
 
-### Self-Hosting Notes
+### Deployment (GitHub Pages & Self-Hosting)
 
-The bundled Vite configuration uses Lovable's TanStack Start / Nitro host template, so **the default build output cannot be treated directly as a static site ready for GitHub Pages**. Migrating requires separately configuring static output, direct opening and refreshes on `/about`, and the deployment base path; no GitHub Pages deployment workflow has been added or verified here. Open-sourcing on GitHub and hosting on GitHub Pages are two different things.
+Running `bun run build` outputs a standalone static site to `dist/`, including `about/index.html` (so direct visits and refreshes on `/about` return HTTP 200), `404.html`, `.nojekyll`, and `CNAME`.
 
-If you switch to `https://kkylelu.github.io/yt-clip/`, adjust the subpath and page URL settings accordingly; if you keep using a custom domain, reconfigure your new host and DNS and test existing shared links.
+This repository includes a GitHub Actions workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) that runs typechecks, tests, and deploys `dist/` to GitHub Pages on every push to `main`.
+
+- **Custom domain (`yt-clip.kylelu.com`)**: Kept in `public/CNAME` and served from root `/`. Point your DNS `CNAME` record for `yt-clip` to `kkylelu.github.io`, enable GitHub Pages with source **GitHub Actions**, and turn on **Enforce HTTPS**.
+- **Forking or deploying to a subpath** (e.g. `https://<user>.github.io/yt-clip/`): Remove or update `public/CNAME`, configure Vite `base` and TanStack Router `basepath`, and update the canonical/OG URLs accordingly.
 
 ## Feedback and Sharing
 

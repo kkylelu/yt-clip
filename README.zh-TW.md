@@ -74,7 +74,7 @@ https://yt-clip.kylelu.com/?v=lN8VK0qzKGw&s=750&e=1050&r=2
 
 ## 技術與本機開發
 
-本專案採用 React、TypeScript、TanStack Start／Router、Vite 與 Tailwind CSS，影片播放使用 YouTube 官方 IFrame Player API。應用功能為純前端，不需要後端服務、登入、資料庫、付費 API 或執行時 AI。
+本專案採用 React、TypeScript、TanStack Router、Vite 與 Tailwind CSS，影片播放使用 YouTube 官方 IFrame Player API。應用為完全獨立的純靜態前端，不需要後端服務、登入、資料庫、付費 API 或執行時 AI。
 
 在專案目錄安裝依賴並啟動開發環境：
 
@@ -101,15 +101,16 @@ bun run test --maxWorkers=2
 - 網址欄僅接受白名單 YouTube 網域及合法影片 ID，不提供任意網址轉址或嵌入。沒有 AI 模型，因此輸入文字不會被當成 AI 指令執行。
 - 本工具沒有帳號或片段資料庫；分享網址本身會公開影片 ID、起訖及倍速，**持有網址的人都能查看**，不要把網址當成私密存取控制。
 - 播放器與縮圖來自 YouTube，字型來自 Google Fonts；瀏覽器會向這些服務傳送網路請求，可能涉及 IP、來源與其 Cookie 規則。靜態網站不等於完全沒有第三方資料處理。
-- 此範本包含 Lovable 預覽錯誤回報掛鉤；只有宿主提供相應掛鉤時才呼叫。實際部署的網站分析與日誌也取決於主機設定。
-- 公開的聯絡信箱、網域及 Git 提交作者資訊可被任何人讀取。若希望不公開舊紀錄，請另建乾淨的發佈儲存庫，不要重寫目前連接 Lovable 的歷史。
-- 發佈前排除 `.git/`、`node_modules/`、`.env*`（可保留無秘密的範例）、`.dev.vars`、金鑰、建置輸出與本機快取；目前平台管理的 `.gitignore` 不是完整的秘密檔案防線。
+- 公開的聯絡信箱、網域及 Git 提交作者資訊可被任何人讀取；實際部署的存取日誌與分析也取決於託管主機設定。
 
-### 自行部署提醒
+### 部署方式（GitHub Pages 與自行託管）
 
-目前附帶的 Vite 設定使用 Lovable 的 TanStack Start／Nitro 主機範本，**不能把預設建置輸出直接視為 GitHub Pages 可用的純靜態網站**。移轉時需另外配置靜態輸出、`/about` 的直接開啟與重新整理，以及部署路徑；這次檢查沒有新增或驗證 GitHub Pages 部署流程。GitHub 開源與 GitHub Pages 託管是兩件不同的事。
+執行 `bun run build` 會將純靜態網站輸出到 `dist/`，並自動產生 `about/index.html`（確保直接開啟或重新整理 `/about` 回傳 HTTP 200）、`404.html`、`.nojekyll` 與 `CNAME`。
 
-若改用 `https://kkylelu.github.io/yt-clip/`，需配合子路徑與頁面網址設定；若繼續使用自訂網域，也需在新主機與 DNS 重新設定，並測試舊分享連結。
+本儲存庫已內建 GitHub Actions 工作流程（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)），每次推送到 `main` 時會自動執行型別檢查、測試、建置並部署到 GitHub Pages。
+
+- **使用自訂網域（`yt-clip.kylelu.com`）**：透過 `public/CNAME` 以根路徑 `/` 運作。請在 DNS 將 `yt-clip` 的 `CNAME` 記錄指向 `kkylelu.github.io`，並在 GitHub Repo 的 **Settings → Pages** 將 Source 設為 **GitHub Actions**、勾選 **Enforce HTTPS**。
+- **Fork 或改用子路徑部署**（例如 `https://<user>.github.io/yt-clip/`）：請移除或修改 `public/CNAME`，並調整 Vite `base`、TanStack Router `basepath` 及頁面中的 canonical／OG 網址。
 
 ## 回饋與分享
 
