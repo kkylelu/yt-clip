@@ -10,6 +10,8 @@ YT-clip 是一個繁體中文、手機優先的 YouTube 重點片段分享工具
 
 [立即使用 YT-clip](https://yt-clip.kylelu.com) · [關於 YT-clip](https://yt-clip.kylelu.com/about)
 
+![YT-clip 使用流程：貼上連結、拉出重點片段與倍速、分享到 LINE 或複製連結、收件人打開直接觀看，以及嵌入受限防呆與關於頁](./docs/images/yt-clip-user-journey-zh.png)
+
 ## 為什麼會有 YT-clip？
 
 你曾經看過很棒的 YouTube 影片，原本想分享給家人朋友，卻因為片長太長怕對方懶得看，最後停在想想而已嗎？

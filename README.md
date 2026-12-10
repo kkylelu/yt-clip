@@ -10,6 +10,8 @@ Here, "clipping" sets a playback range on the original video — it **does not c
 
 [Try YT-clip](https://yt-clip.kylelu.com/?lang=en) · [About YT-clip](https://yt-clip.kylelu.com/about?lang=en)
 
+![YT-clip User Journey: Paste a YouTube link, pick range and speed, share to LINE or copy link, recipient watches highlight, plus blocked-embed fallback and About page](./docs/images/yt-clip-user-journey-en.png)
+
 ## Why YT-clip?
 
 Have you ever found a great YouTube video you wanted to share with family or friends, only to hold back because it was too long and you worried they wouldn't watch it?
