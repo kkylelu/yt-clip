@@ -68,7 +68,7 @@ https://yt-clip.kylelu.com/?v=lN8VK0qzKGw&s=750&e=1050&r=2
 - **原片備案只帶起點**：回到 YouTube 觀看時，不會套用終點或倍速。
 - **不是熱門片段分析工具**：範圍滑桿上的波形僅為裝飾，不代表觀看次數或熱門播放位置；官方 IFrame API 不提供這些資料。
 - **LINE 外開仍需實機確認**：外部瀏覽器版會附加 `openExternalBrowser=1`；iPhone LINE 內播放、外開與 iPhone Safari 的完整驗收仍待實測，不以桌面測試代替。
-- **純靜態網站的分享預覽限制**：LINE 等平台通常不執行 JavaScript；GitHub Pages 的同一份靜態 HTML 無法依 `?v=` 提供不同縮圖，不保證每段分享都有對應封面。
+- **純靜態網站與選配分享縮圖層**：LINE 等平台爬蟲通常不執行 JavaScript；只部署在純 GitHub Pages 時，同一份靜態 HTML 無法依 `?v=` 提供不同縮圖。官方站點 `yt-clip.kylelu.com` 透過本儲存庫內附的選配 [Cloudflare Worker](edge/cloudflare-worker/) 在邊緣節點改寫 `<head>` 的 Open Graph 標籤（含該影片縮圖與片段摘要）；若你只 fork 到 GitHub Pages，核心功能依然 100% 獨立可用。
 
 若播放器回報 `101`／`150`，表示影片不允許嵌入；`153` 則涉及來源識別／Referer，不代表片主禁止嵌入。無法播放時，可使用原始影片連結。
 
@@ -110,6 +110,7 @@ bun run test --maxWorkers=2
 本儲存庫已內建 GitHub Actions 工作流程（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)），每次推送到 `main` 時會自動執行型別檢查、測試、建置並部署到 GitHub Pages。
 
 - **使用自訂網域（`yt-clip.kylelu.com`）**：透過 `public/CNAME` 以根路徑 `/` 運作。請在 DNS 將 `yt-clip` 的 `CNAME` 記錄指向 `kkylelu.github.io`，並在 GitHub Repo 的 **Settings → Pages** 將 Source 設為 **GitHub Actions**、勾選 **Enforce HTTPS**。
+- **選配：LINE／社群分享影片縮圖（Cloudflare Worker）**：若自訂網域使用 Cloudflare DNS，可選擇部署 [`edge/cloudflare-worker/`](edge/cloudflare-worker/README.md) 並開啟 Proxy（橘色雲朵），讓分享連結在 LINE、Threads 等平台自動顯示對應影片縮圖與片段時間，不需任何資料庫或伺服器狀態。
 - **Fork 或改用子路徑部署**（例如 `https://<user>.github.io/yt-clip/`）：請移除或修改 `public/CNAME`，並調整 Vite `base`、TanStack Router `basepath` 及頁面中的 canonical／OG 網址。
 
 ## 回饋與分享

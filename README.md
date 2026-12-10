@@ -68,7 +68,7 @@ Clip settings and language do not rely on `localStorage`, accounts, or a databas
 - **Original video fallback keeps start time only**: Returning to YouTube does not carry over the end time or playback speed.
 - **Not a "most replayed" analyzer**: The waveform bars on the range slider are decorative only and do not represent view counts or popular timestamps; the official IFrame API does not expose that data.
 - **LINE external-browser behavior requires real-device verification**: The external-browser variant appends `openExternalBrowser=1`; full verification on iPhone LINE in-app playback, external-browser handoff, and iPhone Safari still requires real-device testing rather than desktop checks.
-- **Static-site link preview limitation**: Platforms like LINE generally do not execute JavaScript; a single static HTML document on GitHub Pages cannot serve per-`?v=` thumbnails, so link previews are not guaranteed to show each clip's cover image.
+- **Static-site link previews & optional edge layer**: Link-preview crawlers like LINE generally do not execute JavaScript, so a plain GitHub Pages static HTML file cannot vary thumbnails by `?v=`. The official `yt-clip.kylelu.com` deployment uses the optional open-source [Cloudflare Worker](edge/cloudflare-worker/) in this repository to rewrite Open Graph `<head>` tags with each video's thumbnail and clip summary; plain GitHub Pages forks remain 100% standalone and functional without it.
 
 If the player reports `101`/`150`, the video does not allow embedding; `153` relates to origin identification / `Referer` rather than the creator blocking embeds. When a video cannot play, use the link to the original video.
 
@@ -110,6 +110,7 @@ Running `bun run build` outputs a standalone static site to `dist/`, including `
 This repository includes a GitHub Actions workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) that runs typechecks, tests, and deploys `dist/` to GitHub Pages on every push to `main`.
 
 - **Custom domain (`yt-clip.kylelu.com`)**: Kept in `public/CNAME` and served from root `/`. Point your DNS `CNAME` record for `yt-clip` to `kkylelu.github.io`, enable GitHub Pages with source **GitHub Actions**, and turn on **Enforce HTTPS**.
+- **Optional: Per-video social thumbnails (Cloudflare Worker)**: If your custom domain uses Cloudflare DNS, you can optionally deploy [`edge/cloudflare-worker/`](edge/cloudflare-worker/README.md) with Cloudflare Proxy enabled so LINE, Threads, and other platforms display each clip's YouTube thumbnail and summary with zero database or server state.
 - **Forking or deploying to a subpath** (e.g. `https://<user>.github.io/yt-clip/`): Remove or update `public/CNAME`, configure Vite `base` and TanStack Router `basepath`, and update the canonical/OG URLs accordingly.
 
 ## Feedback and Sharing
