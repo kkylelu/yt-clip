@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCanonicalUrl,
+  buildDefaultPageMeta,
   buildInjectedMetaTags,
   buildPreviewMeta,
   escapeHtmlAttr,
@@ -63,6 +64,7 @@ describe("edge Cloudflare Worker OG preview helpers", () => {
 
     const injected = buildInjectedMetaTags(zhWithTitle);
     expect(injected).toContain(`content="https://i.ytimg.com/vi/${ID}/maxresdefault.jpg"`);
+    expect(injected).toContain(`property="og:image:alt"`);
     expect(injected).toContain("法師談 &quot;AI&quot; &lt;短劇&gt;｜YT-clip");
     expect(injected).not.toContain("<短劇>");
 
@@ -85,6 +87,41 @@ describe("edge Cloudflare Worker OG preview helpers", () => {
       ),
     ).toBe(false);
     expect(isPreviewBot(null)).toBe(false);
+  });
+
+  it("builds localized default page OG metadata for non-clip routes", () => {
+    expect(buildDefaultPageMeta("/", "en")).toEqual({
+      htmlLang: "en",
+      title: "Share YouTube Highlights | YT-clip",
+      description:
+        "No sign-up, no download. Open the link and press play to watch the highlight of a YouTube video, then clip and share your own.",
+      url: "https://yt-clip.kylelu.com/?lang=en",
+      imageUrl: "https://yt-clip.kylelu.com/og-image-en.png",
+      imageWidth: 1200,
+      imageHeight: 630,
+    });
+
+    expect(buildDefaultPageMeta("/about", "zh")).toEqual({
+      htmlLang: "zh-Hant-TW",
+      title: "關於 YT-clip｜YouTube 片段分享",
+      description:
+        "YT-clip 是一個簡單的小工具：把 YouTube 影片的重點片段和倍速做成網址，讓忙碌的朋友直接看重點。",
+      url: "https://yt-clip.kylelu.com/about",
+      imageUrl: "https://yt-clip.kylelu.com/og-image.png",
+      imageWidth: 1200,
+      imageHeight: 630,
+    });
+
+    expect(buildDefaultPageMeta("/about", "en")).toEqual({
+      htmlLang: "en",
+      title: "About YT-clip | Share YouTube Highlights",
+      description:
+        "YT-clip is a small tool that turns the highlight of a YouTube video, with a playback speed, into a link busy friends can watch right away.",
+      url: "https://yt-clip.kylelu.com/about?lang=en",
+      imageUrl: "https://yt-clip.kylelu.com/og-image-en.png",
+      imageWidth: 1200,
+      imageHeight: 630,
+    });
   });
 
   it("escapes HTML attribute characters and truncates overly long titles", () => {

@@ -10,6 +10,8 @@
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const WHOLE_SECONDS_RE = /^\d+$/;
 const DEFAULT_ORIGIN = "https://yt-clip.kylelu.com";
+const DEFAULT_OG_IMAGE_WIDTH = 1200;
+const DEFAULT_OG_IMAGE_HEIGHT = 630;
 const EXTERNAL_FETCH_TIMEOUT_MS = 1500;
 const MAX_TITLE_LENGTH = 140;
 
@@ -23,6 +25,10 @@ const COPY = {
     defaultTitle: "YouTube 重點片段分享｜YT-clip",
     defaultDescription:
       "免註冊、免下載，打開按播放就能看 YouTube 重點片段，接下來換你劃重點分享給好友。",
+    aboutTitle: "關於 YT-clip｜YouTube 片段分享",
+    aboutDescription:
+      "YT-clip 是一個簡單的小工具：把 YouTube 影片的重點片段和倍速做成網址，讓忙碌的朋友直接看重點。",
+    defaultOgImagePath: "/og-image.png",
     clipTitle: (summary) => `重點片段 ${summary}｜YT-clip`,
     clipDescription: (summary) => `重點片段 ${summary} · 免註冊、免下載，打開按播放就能看。`,
   },
@@ -32,6 +38,10 @@ const COPY = {
     defaultTitle: "Share YouTube Highlights | YT-clip",
     defaultDescription:
       "No sign-up, no download. Open the link and press play to watch the highlight of a YouTube video, then clip and share your own.",
+    aboutTitle: "About YT-clip | Share YouTube Highlights",
+    aboutDescription:
+      "YT-clip is a small tool that turns the highlight of a YouTube video, with a playback speed, into a link busy friends can watch right away.",
+    defaultOgImagePath: "/og-image-en.png",
     clipTitle: (summary) => `YouTube Highlight ${summary} | YT-clip`,
     clipDescription: (summary) =>
       `Highlight ${summary} · No sign-up, no download. Open and press play.`,
@@ -176,6 +186,24 @@ export function buildPreviewMeta(parsed, options = {}) {
   };
 }
 
+export function buildDefaultPageMeta(pathname, lang, origin = DEFAULT_ORIGIN) {
+  const safeLang = lang === "en" ? "en" : "zh";
+  const copy = COPY[safeLang];
+  const isAbout = pathname === "/about" || pathname === "/about/";
+  const path = isAbout ? "/about" : "/";
+  const query = safeLang === "en" ? "?lang=en" : "";
+
+  return {
+    htmlLang: copy.htmlLang,
+    title: isAbout ? copy.aboutTitle : copy.defaultTitle,
+    description: isAbout ? copy.aboutDescription : copy.defaultDescription,
+    url: `${origin}${path}${query}`,
+    imageUrl: `${origin}${copy.defaultOgImagePath}`,
+    imageWidth: DEFAULT_OG_IMAGE_WIDTH,
+    imageHeight: DEFAULT_OG_IMAGE_HEIGHT,
+  };
+}
+
 async function resolveBestThumbnail(videoId, fetchImpl = fetch) {
   const fallback = {
     url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
@@ -222,6 +250,7 @@ export function buildInjectedMetaTags(meta) {
     `<meta property="og:image" content="${escapeHtmlAttr(meta.imageUrl)}" />`,
     `<meta property="og:image:width" content="${escapeHtmlAttr(meta.imageWidth)}" />`,
     `<meta property="og:image:height" content="${escapeHtmlAttr(meta.imageHeight)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`,
     `<meta name="twitter:image" content="${escapeHtmlAttr(meta.imageUrl)}" />`,
@@ -283,7 +312,7 @@ export function rewriteHtmlResponse(originResponse, meta) {
       },
     })
     .on(
-      'meta[property="og:image"], meta[property="og:image:width"], meta[property="og:image:height"], meta[name="twitter:image"], meta[name="twitter:title"], meta[name="twitter:description"]',
+      'meta[property="og:image"], meta[property="og:image:width"], meta[property="og:image:height"], meta[property="og:image:alt"], meta[name="twitter:image"], meta[name="twitter:title"], meta[name="twitter:description"]',
       {
         element(el) {
           el.remove();
@@ -309,13 +338,39 @@ export default {
     }
 
     const url = new URL(request.url);
-    if (url.pathname !== "/" && url.pathname !== "") {
+    const isHome = url.pathname === "/" || url.pathname === "";
+    const isAbout = url.pathname === "/about" || url.pathname === "/about/";
+    if (!isHome && !isAbout) {
       return fetch(request);
     }
 
-    const parsed = parseClipParams(url.searchParams);
+    const parsed = isHome ? parseClipParams(url.searchParams) : null;
     if (!parsed) {
-      return fetch(request);
+      const lang = url.searchParams.get("lang") === "en" ? "en" : "zh";
+      // Static index.html already serves the default zh homepage metadata.
+      if (isHome && lang === "zh") {
+        return fetch(request);
+      }
+
+      try {
+        const originResponse = await fetch(request);
+        const contentType = originResponse.headers.get("content-type") || "";
+        if (!originResponse.ok || !contentType.includes("text/html")) {
+          return originResponse;
+        }
+        const meta = buildDefaultPageMeta(url.pathname, lang, url.origin);
+        return rewriteHtmlResponse(originResponse, meta);
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            message: "og_default_rewrite_failed",
+            pathname: url.pathname,
+            lang,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+        return fetch(request);
+      }
     }
 
     const enrich = isPreviewBot(request.headers.get("user-agent"));

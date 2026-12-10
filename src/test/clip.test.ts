@@ -6,6 +6,7 @@ import {
   buildShareUrl,
   buildYouTubeWatchUrl,
   clipFromSearch,
+  defaultOgImageUrl,
   endFromLength,
   endPreviewStart,
   parseTimeInput,
@@ -163,5 +164,12 @@ describe("endPreviewStart", () => {
   it("never starts before the clip start or before 0", () => {
     expect(endPreviewStart(162, 163)).toBe(162);
     expect(endPreviewStart(null, 2)).toBe(0);
+  });
+});
+
+describe("defaultOgImageUrl", () => {
+  it("returns the localized 1200x630 default OG cover URL", () => {
+    expect(defaultOgImageUrl("zh")).toBe("https://yt-clip.kylelu.com/og-image.png");
+    expect(defaultOgImageUrl("en")).toBe("https://yt-clip.kylelu.com/og-image-en.png");
   });
 });

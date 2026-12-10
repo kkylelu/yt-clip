@@ -50,6 +50,11 @@ export function buildPreviewMeta(
     videoTitle?: string | null;
   },
 ): PreviewMeta;
+export function buildDefaultPageMeta(
+  pathname: string,
+  lang: PreviewLang,
+  origin?: string,
+): PreviewMeta;
 export function buildInjectedMetaTags(meta: PreviewMeta): string;
 export function rewriteHtmlResponse(originResponse: Response, meta: PreviewMeta): Response;
 

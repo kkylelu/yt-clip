@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, Github, Mail } from "lucide-react";
 
 import { card, Shell, TopBar, topPill } from "@/components/clip/shared";
 import { useT } from "@/hooks/use-lang";
+import { DEFAULT_OG_IMAGE_HEIGHT, DEFAULT_OG_IMAGE_WIDTH, defaultOgImageUrl } from "@/lib/clip";
 import { dictionaries, readLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/about")({
     const lang = readLang(match.search);
     const t = dictionaries[lang].meta;
     const url = `https://yt-clip.kylelu.com/about${lang === "en" ? "?lang=en" : ""}`;
+    const image = defaultOgImageUrl(lang);
     return {
       meta: [
         { title: t.aboutTitle },
@@ -21,7 +23,14 @@ export const Route = createFileRoute("/about")({
         { property: "og:description", content: t.aboutDescription },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
+        { property: "og:image", content: image },
+        { property: "og:image:width", content: String(DEFAULT_OG_IMAGE_WIDTH) },
+        { property: "og:image:height", content: String(DEFAULT_OG_IMAGE_HEIGHT) },
+        { property: "og:image:alt", content: t.aboutTitle },
         { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: t.aboutTitle },
+        { name: "twitter:description", content: t.aboutDescription },
+        { name: "twitter:image", content: image },
       ],
       links: [{ rel: "canonical", href: url }],
     };

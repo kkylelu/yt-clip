@@ -4,7 +4,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ClipEditor, type EditorDraft } from "@/components/clip/ClipEditor";
 import { ClipShareView } from "@/components/clip/ClipShareView";
 import { dictionaries, readLang } from "@/lib/i18n";
-import { clipFromSearch, readClipSearch, videoThumbnailUrl, type ClipSearch } from "@/lib/clip";
+import {
+  DEFAULT_OG_IMAGE_HEIGHT,
+  DEFAULT_OG_IMAGE_WIDTH,
+  clipFromSearch,
+  defaultOgImageUrl,
+  readClipSearch,
+  videoThumbnailUrl,
+  type ClipSearch,
+} from "@/lib/clip";
 
 // No external lookup: derive the cover from validated search parameters.
 // Query-specific crawler previews require a host that renders the route head;
@@ -12,9 +20,10 @@ import { clipFromSearch, readClipSearch, videoThumbnailUrl, type ClipSearch } fr
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): ClipSearch => readClipSearch(search),
   head: ({ match }) => {
-    const image = videoThumbnailUrl(match.search.v);
-    const { homeTitle: TITLE, homeDescription: DESCRIPTION } =
-      dictionaries[readLang(match.search)].meta;
+    const lang = readLang(match.search);
+    const videoImage = videoThumbnailUrl(match.search.v);
+    const image = videoImage ?? defaultOgImageUrl(lang);
+    const { homeTitle: TITLE, homeDescription: DESCRIPTION } = dictionaries[lang].meta;
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(match.search)) {
       if (value !== undefined) params.set(key, String(value));
@@ -29,13 +38,18 @@ export const Route = createFileRoute("/")({
         { property: "og:description", content: DESCRIPTION },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
-        { name: "twitter:card", content: "summary_large_image" },
-        ...(image
+        { property: "og:image", content: image },
+        ...(!videoImage
           ? [
-              { property: "og:image", content: image },
-              { name: "twitter:image", content: image },
+              { property: "og:image:width", content: String(DEFAULT_OG_IMAGE_WIDTH) },
+              { property: "og:image:height", content: String(DEFAULT_OG_IMAGE_HEIGHT) },
             ]
           : []),
+        { property: "og:image:alt", content: TITLE },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: TITLE },
+        { name: "twitter:description", content: DESCRIPTION },
+        { name: "twitter:image", content: image },
       ],
       links: [{ rel: "canonical", href: url }],
     };

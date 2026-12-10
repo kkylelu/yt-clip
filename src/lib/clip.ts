@@ -182,6 +182,14 @@ export function videoThumbnailUrl(videoId: unknown): string | null {
   return isValidVideoId(videoId) ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null;
 }
 
+export const DEFAULT_OG_IMAGE_WIDTH = 1200;
+export const DEFAULT_OG_IMAGE_HEIGHT = 630;
+
+/** Default site Open Graph cover per language (1200×630). */
+export function defaultOgImageUrl(lang: Lang, origin = "https://yt-clip.kylelu.com"): string {
+  return `${origin}/${lang === "en" ? "og-image-en.png" : "og-image.png"}`;
+}
+
 /** Original video at a timestamp. YouTube keeps only the start: no end, no speed. */
 export function buildYouTubeWatchUrl(videoId: string, start: number | null): string {
   const params = new URLSearchParams({ v: videoId });
