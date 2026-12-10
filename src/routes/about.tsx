@@ -1,8 +1,10 @@
+import { useEffect, useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight, Github, Mail } from "lucide-react";
 
 import { card, Shell, TopBar, topPill } from "@/components/clip/shared";
-import { useT } from "@/hooks/use-lang";
+import { useLang, useT } from "@/hooks/use-lang";
+import { trackEvent } from "@/lib/analytics";
 import { DEFAULT_OG_IMAGE_HEIGHT, DEFAULT_OG_IMAGE_WIDTH, defaultOgImageUrl } from "@/lib/clip";
 import { dictionaries, readLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -39,7 +41,22 @@ export const Route = createFileRoute("/about")({
 });
 
 function About() {
+  const lang = useLang();
   const t = useT();
+  const lastScreenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const key = `about:${lang}`;
+    if (lastScreenRef.current === key) return;
+    lastScreenRef.current = key;
+    trackEvent({
+      event: "yt_clip_screen_view",
+      screen_name: "about",
+      lang,
+      has_clip: false,
+    });
+  }, [lang]);
+
   return (
     <Shell>
       <TopBar>

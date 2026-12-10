@@ -20,7 +20,9 @@ import { toast } from "sonner";
 
 import { useClipPlayer } from "@/hooks/use-clip-player";
 import { useLang, useT } from "@/hooks/use-lang";
+import { useTrackPlayer } from "@/hooks/use-track-player";
 import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics";
 import {
   CLIP_LENGTH_PRESETS,
   LINE_SHARE_DEFAULTS_TO_EXTERNAL_BROWSER,
@@ -90,6 +92,13 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
   // Keeps the top-bar link field mounted while its text is being edited.
   const [barActive, setBarActive] = useState(false);
   const linkFieldRef = useRef<HTMLInputElement | null>(null);
+  const videoSourceRef = useRef<"paste_button" | "manual_input" | "sample" | "url_param">(
+    initial.v ? "url_param" : "manual_input",
+  );
+  const lastScreenRef = useRef<string | null>(null);
+  const lastLoadedVideoRef = useRef<string | null>(null);
+  const lastRangeReadyVideoRef = useRef<string | null>(null);
+  const lastInputErrorRef = useRef<string | null>(null);
 
   const link = useMemo(() => parseYouTubeUrl(urlText), [urlText]);
   const videoId = link?.videoId ?? null;
@@ -103,6 +112,7 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
     end: orderOk ? end : null,
     rate,
   });
+  useTrackPlayer(player, "editor", videoId, rate);
 
   const urlError = urlText.trim() !== "" && !link ? t.urlError : null;
   const startError = startText.trim() !== "" && start === null ? t.startFormatError : null;
@@ -126,6 +136,79 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
     onDraftChange({ videoId, start, end, rate });
   }, [onDraftChange, videoId, start, end, rate]);
 
+  // Screen view: distinguishes landing home vs active editor without firing on slider drags.
+  const activeScreen = !videoId && !barActive ? "home" : "editor";
+  const hasClip = clip !== null;
+  const clipDuration = clip ? clip.end - clip.start : null;
+  useEffect(() => {
+    const key = `${activeScreen}:${lang}`;
+    if (lastScreenRef.current === key) return;
+    lastScreenRef.current = key;
+    trackEvent({
+      event: "yt_clip_screen_view",
+      screen_name: activeScreen,
+      lang,
+      has_clip: hasClip,
+    });
+  }, [activeScreen, lang, hasClip]);
+
+  // Track when a valid YouTube video is loaded into the editor.
+  useEffect(() => {
+    if (!videoId) {
+      lastLoadedVideoRef.current = null;
+      lastRangeReadyVideoRef.current = null;
+      return;
+    }
+    if (lastLoadedVideoRef.current === videoId) return;
+    lastLoadedVideoRef.current = videoId;
+    trackEvent({
+      event: "yt_clip_video_loaded",
+      source: videoSourceRef.current,
+      had_start_timestamp: link?.startSeconds !== undefined,
+      lang,
+    });
+    videoSourceRef.current = "manual_input";
+  }, [videoId, link?.startSeconds, lang]);
+
+  // Track the first time a valid clip range is formed for the loaded video.
+  useEffect(() => {
+    if (clipDuration === null || !videoId) return;
+    if (lastRangeReadyVideoRef.current === videoId) return;
+    lastRangeReadyVideoRef.current = videoId;
+    trackEvent({
+      event: "yt_clip_range_ready",
+      clip_duration_s: clipDuration,
+      rate,
+      lang,
+    });
+  }, [clipDuration, rate, videoId, lang]);
+
+  // Track input validation friction (deduped so typing does not spam events).
+  const activeInputError = urlError
+    ? "invalid_url"
+    : startError
+      ? "invalid_start"
+      : endFormatError
+        ? "invalid_end"
+        : rangeProblem === "order"
+          ? "end_before_start"
+          : rangeProblem === "beyond-duration"
+            ? "end_beyond_duration"
+            : null;
+  useEffect(() => {
+    if (!activeInputError) {
+      lastInputErrorRef.current = null;
+      return;
+    }
+    if (lastInputErrorRef.current === activeInputError) return;
+    lastInputErrorRef.current = activeInputError;
+    trackEvent({
+      event: "yt_clip_input_error",
+      error_type: activeInputError,
+      lang,
+    });
+  }, [activeInputError, lang]);
+
   const onUrlChange = (value: string) => {
     setUrlText(value);
     const parsed = parseYouTubeUrl(value);
@@ -142,8 +225,15 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
       return;
     }
     setMessage(null);
+    const nextStart = target === "start" ? Math.floor(now) : start;
+    const nextEnd = target === "end" ? Math.round(now) : end;
     if (target === "start") setStartText(formatTime(Math.floor(now)));
     else setEndText(formatTime(Math.round(now)));
+    trackEvent({
+      event: "yt_clip_range_set",
+      method: target === "start" ? "current_time_start" : "current_time_end",
+      range_valid: nextStart !== null && nextEnd !== null && nextEnd > nextStart,
+    });
   };
 
   const applyLength = (length: number) => {
@@ -154,6 +244,12 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
       return;
     }
     setEndText(formatTime(next));
+    trackEvent({
+      event: "yt_clip_range_set",
+      method: "length_preset",
+      preset_seconds: length,
+      range_valid: next > start,
+    });
     setMessage(
       next < start + length
         ? t.endAtVideoEnd(formatTime(next))
@@ -163,6 +259,11 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
 
   // Releasing a handle plays from there: the new start, or just before the new end.
   const playFromHandle = (moved: "start" | "end", from: number, to: number) => {
+    trackEvent({
+      event: "yt_clip_range_set",
+      method: moved === "start" ? "slider_start" : "slider_end",
+      range_valid: to > from,
+    });
     const ok =
       moved === "start"
         ? player.playClip(from, end !== null && end > from ? end : null)
@@ -184,23 +285,60 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
   const preview = () => {
     if (!clip) return;
     const ok = player.playClip(clip.start, clip.end);
+    trackEvent({
+      event: "yt_clip_preview_click",
+      clip_duration_s: clip.end - clip.start,
+      rate: clip.rate,
+      player_ready: ok,
+    });
     setMessage(ok ? t.clipLoaded : t.notReady);
   };
 
   const share = async () => {
     if (!clip || !lineUrl || !hydrated) return;
     setManualShareUrl(null);
+    const clipDuration = clip.end - clip.start;
     if (navigator.share) {
       try {
         await navigator.share({ url: lineUrl });
+        trackEvent({
+          event: "yt_clip_share",
+          method: "native_share",
+          clip_duration_s: clipDuration,
+          rate: clip.rate,
+          lang,
+        });
         return;
       } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
+        if (error instanceof Error && error.name === "AbortError") {
+          trackEvent({
+            event: "yt_clip_share",
+            method: "native_cancelled",
+            clip_duration_s: clipDuration,
+            rate: clip.rate,
+            lang,
+          });
+          return;
+        }
       }
     }
     if (await copyText(lineUrl)) {
+      trackEvent({
+        event: "yt_clip_share",
+        method: "clipboard_copy",
+        clip_duration_s: clipDuration,
+        rate: clip.rate,
+        lang,
+      });
       toast.success(t.linkCopied);
     } else {
+      trackEvent({
+        event: "yt_clip_share",
+        method: "manual_fallback",
+        clip_duration_s: clipDuration,
+        rate: clip.rate,
+        lang,
+      });
       setManualShareUrl(lineUrl);
       toast.error(t.shareFailed);
     }
@@ -208,21 +346,39 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
 
   // Reads the clipboard after a tap; when the browser refuses, the field takes a manual paste.
   const paste = async () => {
+    const surface = videoId ? "editor" : "home";
     let text = "";
     try {
       text = (await navigator.clipboard?.readText?.()) ?? "";
     } catch {
       text = "";
     }
-    if (text.trim() === "") {
+    const trimmed = text.trim();
+    if (trimmed === "") {
+      trackEvent({
+        event: "yt_clip_paste_click",
+        surface,
+        result: "empty_or_denied",
+        lang,
+      });
       linkFieldRef.current?.focus();
       toast(t.pasteHint);
       return;
     }
-    onUrlChange(text.trim());
+    const parsed = parseYouTubeUrl(trimmed);
+    trackEvent({
+      event: "yt_clip_paste_click",
+      surface,
+      result: parsed ? "success" : "invalid_url",
+      lang,
+    });
+    if (parsed) videoSourceRef.current = "paste_button";
+    onUrlChange(trimmed);
   };
 
   const trySample = () => {
+    trackEvent({ event: "yt_clip_try_sample", lang });
+    videoSourceRef.current = "sample";
     setUrlText(`https://youtu.be/${SAMPLE_CLIP.videoId}`);
     setStartText(formatTime(SAMPLE_CLIP.start));
     setEndText(formatTime(SAMPLE_CLIP.end));
@@ -476,7 +632,12 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
                     key={option}
                     type="button"
                     aria-pressed={option === rate}
-                    onClick={() => setRate(option)}
+                    onClick={() => {
+                      if (option !== rate) {
+                        trackEvent({ event: "yt_clip_rate_select", rate: option });
+                      }
+                      setRate(option);
+                    }}
                     className={cn(
                       "h-10 min-w-0 flex-1 cursor-pointer rounded-full font-mono text-xs tabular-nums transition-colors",
                       option === rate
@@ -524,6 +685,13 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
               variant="ghost"
               onClick={() => {
                 if (!clip || !lineUrl || !hydrated) return;
+                trackEvent({
+                  event: "yt_clip_share",
+                  method: "line",
+                  clip_duration_s: clip.end - clip.start,
+                  rate: clip.rate,
+                  lang,
+                });
                 window.location.assign(buildLineShareUrl(lineUrl));
               }}
               disabled={!clip || !hydrated}
@@ -562,6 +730,13 @@ export function ClipEditor({ initial, onDraftChange }: Props) {
               <Link
                 to="/"
                 search={{ v: clip.videoId, s: clip.start, e: clip.end, r: clip.rate }}
+                onClick={() =>
+                  trackEvent({
+                    event: "yt_clip_preview_recipient_click",
+                    clip_duration_s: clip.end - clip.start,
+                    rate: clip.rate,
+                  })
+                }
                 className={textLink}
               >
                 <Eye className="size-3.5" aria-hidden />

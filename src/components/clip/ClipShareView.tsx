@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { RotateCcw, Scissors, Share2, Youtube, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useClipPlayer } from "@/hooks/use-clip-player";
 import { useLang, useT } from "@/hooks/use-lang";
+import { useTrackPlayer } from "@/hooks/use-track-player";
+import { trackEvent } from "@/lib/analytics";
 import {
   LINE_SHARE_DEFAULTS_TO_EXTERNAL_BROWSER,
   buildShareUrl,
@@ -40,17 +42,33 @@ export function ClipShareView({ clip }: { clip: Clip }) {
     end: clip.end,
     rate: clip.rate,
   });
+  useTrackPlayer(player, "recipient", clip.videoId, clip.rate);
+  const lastScreenRef = useRef<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [manualUrl, setManualUrl] = useState<string | null>(null);
   const beyond = validateClipRange(clip.start, clip.end, player.duration) === "beyond-duration";
   const rateOff = player.status === "ready" && player.actualRate !== clip.rate;
 
+  useEffect(() => {
+    const key = `recipient:${lang}:${clip.videoId}`;
+    if (lastScreenRef.current === key) return;
+    lastScreenRef.current = key;
+    trackEvent({
+      event: "yt_clip_screen_view",
+      screen_name: "recipient",
+      lang,
+      has_clip: true,
+    });
+  }, [lang, clip.videoId]);
+
   const replay = () => {
+    trackEvent({ event: "yt_clip_recipient_action", action: "replay", lang });
     const ok = player.playClip(clip.start, clip.end);
     setMessage(ok ? t.replayLoaded : t.replayNotReady);
   };
 
   const applyRate = () => {
+    trackEvent({ event: "yt_clip_recipient_action", action: "reapply_rate", lang });
     const ok = player.applyPreferredRate();
     setMessage(ok ? t.rateRequested(formatRate(clip.rate)) : t.notReady);
   };
@@ -61,10 +79,12 @@ export function ClipShareView({ clip }: { clip: Clip }) {
       lang,
     });
     if (await copyText(url)) {
+      trackEvent({ event: "yt_clip_recipient_action", action: "copy_link", lang });
       setManualUrl(null);
       setMessage(null);
       toast.success(external ? t.externalCopied : t.clipCopied);
     } else {
+      trackEvent({ event: "yt_clip_recipient_action", action: "copy_link_failed", lang });
       setManualUrl(url);
       toast.error(t.copyFailed);
     }
@@ -151,6 +171,9 @@ export function ClipShareView({ clip }: { clip: Clip }) {
           href={buildYouTubeWatchUrl(clip.videoId, clip.start)}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() =>
+            trackEvent({ event: "yt_clip_recipient_action", action: "watch_original", lang })
+          }
           className={cn(softButton, "gap-1.5 px-2")}
         >
           <Youtube className="size-4 shrink-0 text-clip" aria-hidden />
@@ -172,6 +195,7 @@ export function ClipShareView({ clip }: { clip: Clip }) {
       <Link
         to="/"
         search={{ edit: "1", v: clip.videoId, s: clip.start, e: clip.end, r: clip.rate }}
+        onClick={() => trackEvent({ event: "yt_clip_recipient_action", action: "clip_this", lang })}
         className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-[16px] border-2 border-clip bg-background px-3 text-base font-bold text-clip-strong transition-colors hover:bg-clip-soft"
       >
         <Scissors className="size-4 shrink-0" aria-hidden />
@@ -179,7 +203,13 @@ export function ClipShareView({ clip }: { clip: Clip }) {
       </Link>
 
       <Button asChild variant="outline" className={cn(softButton, "w-full")}>
-        <Link to="/" search={{}}>
+        <Link
+          to="/"
+          search={{}}
+          onClick={() =>
+            trackEvent({ event: "yt_clip_recipient_action", action: "clip_new", lang })
+          }
+        >
           <Scissors className="size-4" aria-hidden />
           <span>{t.clipNew}</span>
         </Link>
